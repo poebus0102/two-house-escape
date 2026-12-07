@@ -279,40 +279,114 @@ class Controller {
 }
 
 // ---------- 네트워크 (PeerJS, 방장 중심) ----------
+// 연결: 먼저 컴퓨터끼리 바로 연결(PeerJS)을 시도하고, 인터넷 환경 때문에 막히면
+// 공개 중계 서버(MQTT)를 거쳐서 주고받는다. 게임 쪽에서는 둘의 차이를 몰라도 된다.
+const RELAY_URLS = ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }, { urls: 'stun:stun.cloudflare.com:3478' }] };
+function relayConnect(opts, ok, fail, i = 0) {
+  if (typeof mqtt === 'undefined' || i >= RELAY_URLS.length) { fail(); return; }
+  let done = false;
+  const c = mqtt.connect(RELAY_URLS[i], Object.assign({ connectTimeout: 6000, reconnectPeriod: 2000, clean: true }, opts));
+  const next = () => { if (done) return; done = true; try { c.end(true); } catch (e) { } relayConnect(opts, ok, fail, i + 1); };
+  const to = setTimeout(next, 7000);
+  c.on('connect', () => { if (done) return; done = true; clearTimeout(to); ok(c); });
+  c.on('error', () => { if (!done) { clearTimeout(to); next(); } });
+}
 const Net = {
-  peer: null, isHost: false, conns: {}, hostConn: null, myId: null, prefix: 'coopesc26kr-',
+  peer: null, mq: null, isHost: false, conns: {}, hostConn: null, myId: null, prefix: 'coopesc26kr-', via: '',
   onMsg: null, onHostMsg: null, onJoin: null, onLeave: null, onHostLost: null,
   code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
+  topic(code) { return 'coopesc26kr/' + code; },
   create(ok, fail) {
-    this.close(); const code = this.code();
-    if (typeof Peer === 'undefined') { fail('인터넷 연결이 필요해요 (연결 도구를 못 불러왔어요)'); return; }
-    const peer = this.peer = new Peer(this.prefix + code);
-    const to = setTimeout(() => fail('연결 서버가 응답하지 않아요. 인터넷을 확인해 주세요.'), 12000);
-    peer.on('open', id => { clearTimeout(to); this.isHost = true; this.myId = id; ok(code); });
-    peer.on('connection', c => {
-      c.on('open', () => { this.conns[c.peer] = c; this.onJoin && this.onJoin(c.peer, c.metadata || {}, c); });
-      c.on('data', d => this._fromClient(c.peer, d));
-      c.on('close', () => { delete this.conns[c.peer]; this.onLeave && this.onLeave(c.peer); });
-    });
-    peer.on('error', e => { clearTimeout(to); if (e.type === 'unavailable-id') fail('코드가 겹쳤어요. 다시 눌러 주세요.'); else fail('연결 오류: ' + e.type); });
+    this.close(); const code = this.code(), base = this.topic(code), me = this.prefix + code;
+    if (typeof Peer === 'undefined' && typeof mqtt === 'undefined') { fail('인터넷 연결이 필요해요 (연결 도구를 못 불러왔어요)'); return; }
+    this.isHost = true; this.myId = me;
+    let opened = false, failed = 0;
+    const success = () => { if (!opened) { opened = true; clearTimeout(to); ok(code); } };
+    const bad = msg => { if (++failed >= 2 && !opened) { clearTimeout(to); fail(msg); } };
+    const to = setTimeout(() => { if (!opened) fail('연결 서버가 응답하지 않아요. 인터넷을 확인해 주세요.'); }, 15000);
+    // 1) 바로 연결
+    if (typeof Peer !== 'undefined') {
+      const peer = this.peer = new Peer(me, { config: ICE });
+      peer.on('open', success);
+      peer.on('connection', c => {
+        c.on('open', () => { this.conns[c.peer] = c; this.onJoin && this.onJoin(c.peer, c.metadata || {}, c); });
+        c.on('data', d => this._fromClient(c.peer, d));
+        c.on('close', () => { if (this.conns[c.peer] === c) { delete this.conns[c.peer]; this.onLeave && this.onLeave(c.peer); } });
+      });
+      let tries = 0; peer.on('disconnected', () => { if (opened && tries++ < 3) setTimeout(() => { try { if (!peer.destroyed) peer.reconnect(); } catch (e) { } }, 2000); });
+      peer.on('error', e => {
+        if (e.type === 'unavailable-id' && !opened) { clearTimeout(to); this.close(); this.create(ok, fail); return; }
+        if (!opened) bad('연결 오류: ' + e.type);
+      });
+    } else failed++;
+    // 2) 중계 서버
+    relayConnect({ will: { topic: base + '/hl', payload: '1', qos: 1 } }, mq => {
+      if (!this.isHost || this.myId !== me) { try { mq.end(true); } catch (e) { } return; }
+      this.mq = mq;
+      mq.subscribe(base + '/h', { qos: 1 });
+      mq.on('message', (tp, buf) => {
+        let p; try { p = JSON.parse(buf.toString()); } catch (e) { return; }
+        if (p.k === 'hello') {
+          if (this.conns[p.id]) return;
+          const conn = { relay: true, send: m => mq.publish(base + '/c/' + p.id, JSON.stringify(m)), close: () => { delete this.conns[p.id]; } };
+          this.conns[p.id] = conn; this.onJoin && this.onJoin(p.id, { name: p.name }, conn);
+        } else if (p.k === 'd' && this.conns[p.id] && this.conns[p.id].relay) this._fromClient(p.id, p.m);
+        else if (p.k === 'bye' && this.conns[p.id] && this.conns[p.id].relay) { delete this.conns[p.id]; this.onLeave && this.onLeave(p.id); }
+      });
+      success();
+    }, () => bad('연결 서버에 닿지 않아요. 인터넷을 확인해 주세요.'));
   },
   join(code, name, ok, fail) {
-    this.close();
-    if (typeof Peer === 'undefined') { fail('인터넷 연결이 필요해요'); return; }
-    const peer = this.peer = new Peer();
-    const to = setTimeout(() => fail('방에 연결하지 못했어요. 코드를 확인해 주세요.'), 12000);
-    peer.on('open', id => {
-      this.myId = id; this.isHost = false;
-      const c = this.hostConn = peer.connect(this.prefix + code.toUpperCase(), { metadata: { name }, reliable: true });
-      c.on('open', () => { clearTimeout(to); ok(); });
+    this.close(); code = code.toUpperCase();
+    const base = this.topic(code);
+    const me = 'g' + Math.random().toString(36).slice(2, 10);
+    this.myId = me; this.isHost = false;
+    let state = 'p2p';
+    const finish = () => { clearTimeout(to); state = 'done'; ok(); };
+    const giveUp = msg => { if (state === 'done' || state === 'failed') return; state = 'failed'; clearTimeout(to); this.close(); fail(msg); };
+    // 2) 바로 연결이 안 되면 중계 서버로
+    const tryRelay = () => {
+      if (state !== 'p2p') return; state = 'relay';
+      if (this.peer) { try { this.peer.destroy(); } catch (e) { } this.peer = null; this.hostConn = null; }
+      relayConnect({ will: { topic: base + '/h', payload: JSON.stringify({ k: 'bye', id: me }), qos: 1 } }, mq => {
+        if (state !== 'relay') { try { mq.end(true); } catch (e) { } return; }
+        this.mq = mq; this.via = 'relay';
+        const conn = this.hostConn = { relay: true, send: m => mq.publish(base + '/h', JSON.stringify({ k: 'd', id: me, m })) };
+        mq.subscribe([base + '/c/' + me, base + '/all', base + '/hl'], { qos: 1 }, () => {
+          mq.publish(base + '/h', JSON.stringify({ k: 'hello', id: me, name }), { qos: 1 });
+        });
+        mq.on('message', (tp, buf) => {
+          if (tp === base + '/hl') { if (this.hostConn === conn) this.onHostLost && this.onHostLost(); return; }
+          let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; }
+          if (state === 'relay') finish();
+          this._handle(m);
+        });
+        setTimeout(() => { if (state === 'relay') giveUp('그 코드의 방을 찾을 수 없어요. 코드를 확인해 주세요.'); }, 8000);
+      }, () => giveUp('방에 연결하지 못했어요. 인터넷을 확인해 주세요.'));
+    };
+    const to = setTimeout(() => giveUp('방에 연결하지 못했어요. 코드를 확인하고 다시 눌러 주세요.'), 30000);
+    // 1) 바로 연결
+    if (typeof Peer === 'undefined' || /[?&]relay=1/.test(location.search)) { tryRelay(); return; } // relay=1: 중계 서버 시험용
+    const peer = this.peer = new Peer(me, { config: ICE });
+    let p2pTimer = setTimeout(tryRelay, 4000); // 연결 서버가 4초 안에 답이 없으면 중계로
+    peer.on('open', () => {
+      if (state !== 'p2p') return;
+      clearTimeout(p2pTimer); p2pTimer = setTimeout(tryRelay, 6000); // 바로 연결이 6초 안에 안 되면 중계로
+      const c = this.hostConn = peer.connect(this.prefix + code, { metadata: { name }, reliable: true });
+      c.on('open', () => { if (state !== 'p2p') return; clearTimeout(p2pTimer); this.via = 'p2p'; finish(); });
       c.on('data', d => this._handle(d));
       c.on('close', () => { if (this.hostConn === c) this.onHostLost && this.onHostLost(); });
     });
-    peer.on('error', e => { clearTimeout(to); fail(e.type === 'peer-unavailable' ? '그 코드의 방을 찾을 수 없어요.' : '연결 오류: ' + e.type); });
+    peer.on('error', () => { if (state === 'p2p') { clearTimeout(p2pTimer); tryRelay(); } });
   },
   // 모두에게 (나 포함). 손님은 방장에게 보내고 방장이 다시 모두에게 돌려줌
   emit(msg) {
-    if (this.isHost) { this._handle(msg); for (const id in this.conns) { try { this.conns[id].send(msg); } catch (e) { } } }
+    if (this.isHost) {
+      this._handle(msg); let relayed = false;
+      for (const id in this.conns) { const c = this.conns[id]; if (c.relay) { relayed = true; continue; } try { c.send(msg); } catch (e) { } }
+      if (relayed && this.mq) try { this.mq.publish(this.topic(this.myId.slice(this.prefix.length)) + '/all', JSON.stringify(msg)); } catch (e) { }
+    }
     else if (this.hostConn) { try { this.hostConn.send(msg); } catch (e) { } }
   },
   sendTo(id, msg) { if (this.isHost && this.conns[id]) try { this.conns[id].send(msg); } catch (e) { } },
@@ -323,10 +397,15 @@ const Net = {
   },
   _handle(msg) { if (this.onMsg) try { this.onMsg(msg); } catch (e) { console.error(e); } },
   close() {
-    const p = this.peer;
-    this.peer = null; this.hostConn = null; this.conns = {}; this.isHost = false;
+    const p = this.peer, mq = this.mq, wasHost = this.isHost, id = this.myId, hc = this.hostConn;
+    this.peer = null; this.mq = null; this.hostConn = null; this.conns = {}; this.isHost = false; this.via = '';
     this.onMsg = this.onHostMsg = this.onJoin = this.onLeave = this.onHostLost = null;
     if (p) try { p.destroy(); } catch (e) { }
+    if (mq) try {
+      if (wasHost) mq.publish(this.topic(id.slice(this.prefix.length)) + '/hl', '1');
+      else if (hc && hc.relay) hc.send && mq.publish(mq.options.will.topic, mq.options.will.payload);
+      setTimeout(() => { try { mq.end(true); } catch (e) { } }, 200);
+    } catch (e) { }
   },
 };
 
