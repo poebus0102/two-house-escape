@@ -65,7 +65,7 @@ const Game = {
     const chart = h('canvas', { width: 800, height: 170, class: 'chart' });
     const g = chart.getContext('2d');
     for (let n = 0; n < 10; n++) {
-      const cx = 40 + n * 80; drawPose(g, cx, 72, 1.3, n);
+      const cx = 40 + n * 80; g.fillStyle = '#ece6f7'; roundRect(g, cx - 36, 6, 72, 124, 12); g.fill(); drawPose(g, cx, 72, 1.3, n);
       g.font = '30px Jua, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(n), cx, 162);
     }
     this.hChart = h('div', { class: 'chartbox panel dark' }, h('div', { class: 'cap' }, '숫자 자세표 · 숫자키 0~9로 자세 (노란 장갑 = 보는 쪽에서 오른쪽)'), chart);
