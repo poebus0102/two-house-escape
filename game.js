@@ -324,7 +324,7 @@ const Game = {
       if (i === vi) vis = false; // 1인칭: 내 눈(또는 관전 대상의 눈)으로 보니 그 몸은 숨김
       a.g.visible = vis;
     });
-    this.ownAv.A.g.visible = vt === 'A'; this.ownAv.B.g.visible = vt === 'B';
+    const awake = this.ownersAwake(); this.ownAv.A.g.visible = awake && vt === 'A'; this.ownAv.B.g.visible = awake && vt === 'B'; // 집주인은 깨어난 뒤에만 보임
     World.tick(dt);
     if (vi !== this.me) G.camYaw = this.av[vi].g.rotation.y - Math.PI;
     G.firstPerson(vp, vi === this.me && me.vent ? 0.35 : 1.6);

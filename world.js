@@ -12,10 +12,10 @@ const World = {
     s.add(this.groups.A, this.groups.B, this.groups.O);
     this.doorMesh = {}; this.objMesh = {}; this.rects = { A: [], B: [] }; this.lights = [];
     this.mat = {
-      wall: new THREE.MeshLambertMaterial({ map: this.wallTex('#4a3f44', '#2c2428') }),
-      wallObs: new THREE.MeshLambertMaterial({ map: this.wallTex('#3a4458', '#232a38') }),
-      ceil: new THREE.MeshLambertMaterial({ color: '#1a1518', side: THREE.DoubleSide }),
-      corrFloor: new THREE.MeshLambertMaterial({ map: (() => { const t = woodTexture('#3a2a20', '#1a110b', 6); t.repeat.set(1, 4); return t; })() }),
+      wall: new THREE.MeshLambertMaterial({ map: this.wallTex('#d8cbbd', '#b3a493') }),
+      wallObs: new THREE.MeshLambertMaterial({ map: this.wallTex('#c4d2e6', '#9fb0c8') }),
+      ceil: new THREE.MeshLambertMaterial({ color: '#efe8df', side: THREE.DoubleSide }),
+      corrFloor: new THREE.MeshLambertMaterial({ map: (() => { const t = woodTexture('#a27a56', '#7a5636', 6); t.repeat.set(1, 4); return t; })() }),
       wood: new THREE.MeshLambertMaterial({ map: woodTexture('#6a4428', '#3a2210', 4) }),
       paper: new THREE.MeshBasicMaterial({ color: '#f3ead0' }),
       poster: new THREE.MeshBasicMaterial({ color: '#ffe27a' }),
@@ -99,7 +99,7 @@ const World = {
 
   buildHouse(t) {
     const H = this.map.houses[t], grp = this.groups[t], R = this.R;
-    const FLOORS = ['#4a3424', '#3a3a2a', '#40303a', '#2f3640', '#4a4030', '#3a2a22', '#3f3530', '#2e3434'];
+    const FLOORS = ['#b08860', '#a09a78', '#a8889a', '#8696aa', '#b4a070', '#a07a62', '#a89080', '#7f9a98'];
     const sx = t === 'A' ? -1 : 1;
     const dirsOf = {}; H.rooms.forEach(r => dirsOf[r.id] = []);
     const corr = []; // {door, p0, p1}
@@ -121,7 +121,7 @@ const World = {
     }
     H.rooms.forEach((rm, i) => {
       const flick = i > 0 && ((rm.id * 7 + rm.c * 3 + this.map.variant) % 3 === 0);
-      this.room(grp, rm, dirsOf[rm.id], this.mat.wall, FLOORS[i % FLOORS.length], i === H.owner.start ? '#ff6a4a' : '#ffb870', flick);
+      this.room(grp, rm, dirsOf[rm.id], this.mat.wall, FLOORS[i % FLOORS.length], '#fff1dc', flick);
       this.roomLabel(grp, rm);
       this.rects[t].push(rm.shape === 'round' ? { cx: rm.x, cz: rm.z, r: 5 - R } : { x0: rm.x - 5 + R, x1: rm.x + 5 - R, z0: rm.z - 5 + R, z1: rm.z + 5 - R });
     });
@@ -162,7 +162,7 @@ const World = {
 
   buildObs() {
     const grp = this.groups.O, R = this.R;
-    this.room(grp, { x: 0, z: 0, shape: 'square' }, [[-1, 0], [1, 0]], this.mat.wallObs, '#252c3a', '#9fc8ff', false);
+    this.room(grp, { x: 0, z: 0, shape: 'square' }, [[-1, 0], [1, 0]], this.mat.wallObs, '#7d8aa3', '#dfeeff', false);
     this.lights[this.lights.length - 1].base = 1.5; this.lights[this.lights.length - 1].L.intensity = 1.5;
     this.roomLabel(grp, { x: 0, z: 3.6, name: '관찰실' });
     const glass = new THREE.Mesh(new THREE.BoxGeometry(0.12, this.WALL_H, 10), new THREE.MeshLambertMaterial({ color: '#9fd8ff', transparent: true, opacity: 0.16, depthWrite: false }));
