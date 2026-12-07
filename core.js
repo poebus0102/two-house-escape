@@ -1,0 +1,391 @@
+// ===== 공통 도구 · 3D 엔진 · 캐릭터(숫자 자세) · 입력 · 네트워크 =====
+// 파티게임(게임/js/core.js)에서 가져와 이 게임에 맞게 고침
+const $ = s => document.querySelector(s);
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const k in attrs) {
+    if (k === 'class') e.className = attrs[k];
+    else if (k === 'style') e.style.cssText = attrs[k];
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'html') e.innerHTML = attrs[k];
+    else e.setAttribute(k, attrs[k]);
+  }
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const PCOLORS = ['#e05a47', '#3f7fd6', '#4fae4a', '#f0b429', '#9b59b6', '#ff8fb1', '#2bb3b3', '#f07f2a', '#8d6e63', '#e8e8e8'];
+
+function toast(msg, ms = 2400) {
+  let t = $('#toast');
+  if (!t) { t = h('div', { id: 'toast', class: 'toast' }); document.body.append(t); }
+  t.textContent = msg; t.style.opacity = 1;
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.opacity = 0, ms);
+}
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+  if (id) $('#screen-' + id).classList.remove('hidden');
+}
+
+// ---------- 텍스처 · 글자 그림 ----------
+function woodTexture(base = '#b07a45', dark = '#7a4f2a', planks = 6, w = 256) {
+  const c = document.createElement('canvas'); c.width = c.height = w;
+  const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, w, w);
+  const ph = w / planks;
+  for (let p = 0; p < planks; p++) {
+    g.fillStyle = `rgba(0,0,0,${0.04 + (p % 3) * 0.04})`; g.fillRect(0, p * ph, w, ph);
+    for (let i = 0; i < 10; i++) {
+      g.strokeStyle = `rgba(60,35,15,${0.12 + Math.random() * 0.15})`; g.lineWidth = 1 + Math.random();
+      g.beginPath(); const y = p * ph + Math.random() * ph; g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * 0.05 + i) * 2.5);
+      g.stroke();
+    }
+    g.fillStyle = dark; g.fillRect(0, p * ph, w, 2);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+}
+function roundRect(g, x, y, w, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function canvasSprite(drawFn, w = 256, hgt = 256, scale = 1) {
+  const c = document.createElement('canvas'); c.width = w; c.height = hgt;
+  drawFn(c.getContext('2d'), w, hgt);
+  const tex = new THREE.CanvasTexture(c);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
+  sp.scale.set(scale * w / hgt, scale, 1);
+  return sp;
+}
+function textSprite(text, { bg = 'rgba(20,16,30,.75)', color = '#fff', size = 40, scale = 0.45 } = {}) {
+  const pad = 14; const tmp = document.createElement('canvas').getContext('2d');
+  tmp.font = `${size}px Jua, sans-serif`; const tw = Math.ceil(tmp.measureText(text).width) + pad * 2;
+  return canvasSprite((g, w, hh) => {
+    if (bg) { g.fillStyle = bg; roundRect(g, 0, 0, w, hh, 16); g.fill(); }
+    g.font = `${size}px Jua, sans-serif`; g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, w / 2, hh / 2 + 2);
+  }, tw, size + 22, scale);
+}
+
+// ---------- 숫자 자세 ----------
+// 팔 각도(도): 0 = 아래로, 90 = 옆으로, 180 = 위로. R = 노란 장갑 팔, L = 맨손 팔
+// 캐릭터를 앞에서 보면 노란 장갑 팔이 보는 사람의 오른쪽에 있다
+const POSES = [
+  { L: 90, R: 90 }, { L: 0, R: 45 }, { L: 0, R: 90 }, { L: 0, R: 135 }, { L: 0, R: 180 },
+  { L: 180, R: 180 }, { L: 45, R: 0 }, { L: 90, R: 0 }, { L: 135, R: 0 }, { L: 180, R: 0 },
+];
+const GLOVE = '#ffd21f';
+// 자세표용 작은 사람 그림 (앞을 보고 있음 → 노란 장갑 팔은 그림의 오른쪽)
+function drawPose(g, cx, cy, s, n) {
+  const p = POSES[n];
+  g.lineCap = 'round';
+  g.strokeStyle = '#2a2440'; g.lineWidth = 5 * s;
+  g.beginPath(); g.moveTo(cx, cy - 14 * s); g.lineTo(cx, cy + 14 * s); g.stroke(); // 몸
+  g.beginPath(); g.moveTo(cx, cy + 14 * s); g.lineTo(cx - 8 * s, cy + 34 * s); g.moveTo(cx, cy + 14 * s); g.lineTo(cx + 8 * s, cy + 34 * s); g.stroke(); // 다리
+  g.fillStyle = '#f0c9a0'; g.beginPath(); g.arc(cx, cy - 24 * s, 9 * s, 0, Math.PI * 2); g.fill(); g.stroke();
+  const arm = (side, deg, glove) => {
+    const a = deg * Math.PI / 180, len = 24 * s;
+    const sx = cx + side * 3 * s, sy = cy - 10 * s;
+    const ex = sx + side * Math.sin(a) * len, ey = sy + Math.cos(a) * len;
+    g.strokeStyle = '#2a2440'; g.lineWidth = 5 * s; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+    g.fillStyle = glove ? GLOVE : '#f0c9a0'; g.beginPath(); g.arc(ex, ey, (glove ? 6 : 4.5) * s, 0, Math.PI * 2); g.fill();
+    g.lineWidth = 2 * s; g.stroke();
+  };
+  arm(1, p.R, true); arm(-1, p.L, false);
+}
+
+// ---------- 3D 엔진 ----------
+const G = {
+  renderer: null, scene: null, camera: null, update: null, last: 0,
+  camYaw: 0, camPitch: 0.95, camDist: 10, camTarget: new THREE.Vector3(), fpMode: false, lookPitch: 0, uiOpen: false,
+  init() {
+    this.renderer = new THREE.WebGLRenderer({ canvas: $('#c'), antialias: true });
+    this.renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+    this.renderer.shadowMap.enabled = true;
+    this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 400);
+    const rs = () => { this.renderer.setSize(innerWidth, innerHeight, false); this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); };
+    addEventListener('resize', rs); rs();
+    const loop = t => {
+      const dt = Math.min(0.05, (t - this.last) / 1000 || 0); this.last = t;
+      if (this.update) { try { this.update(dt); } catch (e) { console.error(e); } }
+      if (this.scene) this.renderer.render(this.scene, this.camera);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+    // 1인칭: 화면을 클릭하면 마우스가 잠기고, 마우스를 움직여 둘러봄
+    $('#c').addEventListener('click', () => { if (this.fpMode && !this.uiOpen && document.pointerLockElement !== $('#c')) { try { $('#c').requestPointerLock(); } catch (e) { } } if (this.onCanvasClick) this.onCanvasClick(); });
+    addEventListener('mousemove', e => {
+      if (!this.fpMode || document.pointerLockElement !== $('#c')) return;
+      this.camYaw -= e.movementX * 0.0024;
+      this.lookPitch = Math.max(-1.3, Math.min(1.3, this.lookPitch - e.movementY * 0.0024));
+    });
+  },
+  newScene(bg = '#14101c', dark = false) {
+    const s = new THREE.Scene(); s.background = new THREE.Color(bg);
+    if (dark) {
+      // 어두운 집: 안개 + 아주 약한 바탕빛. 나머지는 방 전등과 손전등
+      s.fog = new THREE.FogExp2(bg, 0.07);
+      s.add(new THREE.HemisphereLight(0x8a80a0, 0x201820, 0.16));
+      this.renderer.shadowMap.enabled = false;
+      this.scene = s; return s;
+    }
+    s.add(new THREE.HemisphereLight(0xe8e0ff, 0x302838, 0.75));
+    const d = new THREE.DirectionalLight(0xfff4e0, 0.6); d.position.set(10, 30, 8); d.castShadow = true;
+    d.shadow.mapSize.set(2048, 2048); const sc = d.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.far = 120;
+    s.add(d);
+    this.scene = s; return s;
+  },
+  follow(pos, dt) {
+    this.camTarget.lerp(new THREE.Vector3(pos.x, (pos.y || 0) + 1.2, pos.z), Math.min(1, dt * 10));
+    const t = this.camTarget, d = this.camDist;
+    this.camera.position.set(t.x + Math.sin(this.camYaw) * Math.cos(this.camPitch) * d, t.y + Math.sin(this.camPitch) * d, t.z + Math.cos(this.camYaw) * Math.cos(this.camPitch) * d);
+    this.camera.lookAt(t);
+  },
+  // 1인칭: 눈 위치에서 camYaw/lookPitch 방향을 봄
+  firstPerson(pos, eye = 1.6) {
+    const c = this.camera, y = this.camYaw, p = this.lookPitch;
+    c.position.set(pos.x, (pos.y || 0) + eye, pos.z);
+    c.lookAt(pos.x - Math.sin(y) * Math.cos(p), (pos.y || 0) + eye + Math.sin(p), pos.z - Math.cos(y) * Math.cos(p));
+  },
+  releaseMouse() { if (document.pointerLockElement) try { document.exitPointerLock(); } catch (e) { } },
+};
+
+// ---------- 입력 ----------
+const Keys = {};
+const typing = () => { const a = document.activeElement; return a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || a.tagName === 'SELECT'); };
+addEventListener('keydown', e => {
+  if (typing()) return;
+  Keys[e.code] = true;
+  if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+  if (G.onKey) G.onKey(e);
+});
+addEventListener('keyup', e => { Keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in Keys) Keys[k] = false; });
+
+// ---------- 캐릭터 ----------
+class Avatar {
+  constructor(color, name, { owner = false } = {}) {
+    this.g = new THREE.Group();
+    if (!owner) { this.penguin(color, name); return; }
+    const mat = new THREE.MeshLambertMaterial({ color });
+    const skin = new THREE.MeshLambertMaterial({ color: owner ? '#4a4458' : '#e9c39b' });
+    const dark = new THREE.MeshLambertMaterial({ color: owner ? '#120e18' : '#2a1a0e' });
+    const glove = new THREE.MeshLambertMaterial({ color: owner ? '#4a4458' : GLOVE });
+    this.mats = [mat, skin, dark, glove];
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.9, 16), mat); body.position.y = 0.98; body.castShadow = true;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 18, 14), skin); head.position.y = 1.66; head.castShadow = true;
+    const eyeM = owner ? new THREE.MeshBasicMaterial({ color: '#ff2a2a' }) : dark;
+    const eyeG = new THREE.SphereGeometry(owner ? 0.06 : 0.045, 8, 8);
+    const e1 = new THREE.Mesh(eyeG, eyeM); e1.position.set(-0.1, 1.7, 0.27);
+    const e2 = new THREE.Mesh(eyeG, eyeM); e2.position.set(0.1, 1.7, 0.27);
+    this.head = new THREE.Group(); this.head.add(head, e1, e2);
+    if (!owner) { const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.18, 16), mat); hat.position.y = 1.9; this.head.add(hat); }
+    else { const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.08, 16), dark); hat.position.y = 1.92; const top = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.4, 16), dark); top.position.y = 2.15; this.head.add(hat, top); }
+    // 팔: 어깨에서 돌림. 길고 굵게 만들어 멀리서도 자세가 보이게
+    const arm = (side, handMat) => {
+      const p = new THREE.Group(); p.position.set(side * 0.46, 1.36, 0);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.72, 0.16), mat); m.position.y = -0.36; m.castShadow = true;
+      const hand = new THREE.Mesh(new THREE.SphereGeometry(handMat === glove ? 0.15 : 0.11, 10, 10), handMat); hand.position.y = -0.76;
+      p.add(m, hand); return p;
+    };
+    const leg = (side) => {
+      const p = new THREE.Group(); p.position.set(side * 0.17, 0.56, 0);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.18), dark); m.position.y = -0.28; m.castShadow = true;
+      p.add(m); return p;
+    };
+    this.armL = arm(-1, skin); this.armR = arm(1, glove); this.legL = leg(-1); this.legR = leg(1);
+    this.g.add(body, this.head, this.armL, this.armR, this.legL, this.legR);
+    if (name) { this.tag = textSprite(name, { scale: 0.4 }); this.tag.position.y = 2.45; this.g.add(this.tag); }
+    if (owner) this.g.scale.setScalar(1.3);
+    this.pose = -1; this.poseT = 0; this.walkT = 0; this.target = null; this.moving = false;
+  }
+  // 플레이어: 손전등을 든 펭귄. 목도리·모자 색으로 누군지 구분
+  penguin(color, name) {
+    const black = new THREE.MeshLambertMaterial({ color: '#23262e' });
+    const white = new THREE.MeshLambertMaterial({ color: '#f4f4f0' });
+    const orange = new THREE.MeshLambertMaterial({ color: '#ff9a2e' });
+    const team = new THREE.MeshLambertMaterial({ color });
+    const glove = new THREE.MeshLambertMaterial({ color: GLOVE });
+    const eyeM = new THREE.MeshBasicMaterial({ color: '#111' });
+    this.mats = [black, white, orange, team, glove];
+    const sph = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
+    const body = sph(0.46, black, 0, 0.78, 0, 1, 1.3, 0.92);
+    const belly = sph(0.4, white, 0, 0.72, 0.17, 0.88, 1.18, 0.75);
+    this.g.add(body, belly);
+    // 머리
+    this.head = new THREE.Group();
+    const head = sph(0.32, black, 0, 1.5, 0);
+    const face = sph(0.24, white, 0, 1.47, 0.16, 1, 0.95, 0.72);
+    const e1 = sph(0.05, eyeM, -0.1, 1.56, 0.29), e2 = sph(0.05, eyeM, 0.1, 1.56, 0.29);
+    const s1 = sph(0.018, white, -0.09, 1.58, 0.335), s2 = sph(0.018, white, 0.11, 1.58, 0.335);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 12), orange); beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.46, 0.36);
+    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), team); hat.position.set(0, 1.62, -0.02);
+    const pom = sph(0.08, white, 0, 1.94, -0.02);
+    this.head.add(head, face, e1, e2, s1, s2, beak, hat, pom);
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.07, 8, 24), team); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.2;
+    this.g.add(this.head, scarf);
+    // 날개(팔): 어깨에서 돌림. 숫자 자세가 멀리서도 보이게 길쭉하게
+    const wing = (side, handMat, torch) => {
+      const p = new THREE.Group(); p.position.set(side * 0.44, 1.18, 0);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.68, 0.26), black); m.position.y = -0.34;
+      const hand = sph(handMat === glove ? 0.15 : 0.09, handMat, 0, -0.72, 0);
+      p.add(m, hand);
+      if (torch) {
+        // 손전등: 날개 끝에서 앞을 향함, 앞쪽이 노랗게 빛남
+        const t = new THREE.Group(); t.position.set(0, -0.7, 0.08);
+        const bodyT = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 10), new THREE.MeshLambertMaterial({ color: '#6c7480' })); bodyT.rotation.x = Math.PI / 2;
+        const headT = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.1, 12), new THREE.MeshLambertMaterial({ color: '#8a929e' })); headT.rotation.x = Math.PI / 2; headT.position.z = 0.18;
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); lens.position.z = 0.235;
+        const glow = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+        glow.rotation.x = -Math.PI / 2; glow.position.z = 0.83;
+        t.add(bodyT, headT, lens, glow); p.add(t); this.torch = t;
+      }
+      return p;
+    };
+    this.armL = wing(-1, black, true); this.armR = wing(1, glove, false);
+    const foot = (side) => {
+      const p = new THREE.Group(); p.position.set(side * 0.18, 0.1, 0.05);
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.32), orange); m.position.set(0, -0.06, 0.06);
+      p.add(m); return p;
+    };
+    this.legL = foot(-1); this.legR = foot(1);
+    this.g.add(this.armL, this.armR, this.legL, this.legR);
+    if (name) { this.tag = textSprite(name, { scale: 0.4 }); this.tag.position.y = 2.3; this.g.add(this.tag); }
+    this.pose = -1; this.poseT = 0; this.walkT = 0; this.target = null; this.moving = false;
+  }
+  get pos() { return this.g.position; }
+  setPose(n) { this.pose = n; this.poseT = 3; }
+  setGhost(v) { this.mats.forEach(m => { m.transparent = v; m.opacity = v ? 0.3 : 1; }); }
+  netUpdate(dt) {
+    if (!this.target) return;
+    const p = this.g.position, t = this.target;
+    const dx = t.x - p.x, dz = t.z - p.z, d = Math.hypot(dx, dz);
+    if (d > 6) { p.x = t.x; p.z = t.z; } else { p.x += dx * Math.min(1, dt * 10); p.z += dz * Math.min(1, dt * 10); }
+    p.y += ((t.y || 0) - p.y) * Math.min(1, dt * 12);
+    let dr = t.ry - this.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr));
+    this.g.rotation.y += dr * Math.min(1, dt * 10);
+    this.moving = d > 0.05;
+  }
+  animate(dt) {
+    this.walkT += dt * (this.moving ? 10 : 0);
+    const sw = this.moving ? Math.sin(this.walkT) * 0.6 : 0;
+    this.legL.rotation.x = sw; this.legR.rotation.x = -sw;
+    let aL = { x: -sw * 0.8, z: -0.08 }, aR = { x: sw * 0.8, z: 0.08 };
+    if (this.pose >= 0 && this.poseT > 0) {
+      this.poseT -= dt;
+      const p = POSES[this.pose], rad = d => d * Math.PI / 180;
+      aR = { x: 0, z: rad(p.R) }; aL = { x: 0, z: -rad(p.L) };
+      if (this.poseT <= 0) this.pose = -1;
+    }
+    const L = (a, b) => a + (b - a) * Math.min(1, dt * 12);
+    this.armL.rotation.x = L(this.armL.rotation.x, aL.x); this.armL.rotation.z = L(this.armL.rotation.z, aL.z);
+    this.armR.rotation.x = L(this.armR.rotation.x, aR.x); this.armR.rotation.z = L(this.armR.rotation.z, aR.z);
+  }
+}
+
+// 내 캐릭터 조종 (WASD)
+class Controller {
+  constructor(av, constrain, speed = 4.6) { this.av = av; this.constrain = constrain; this.speed = speed; this.locked = false; }
+  update(dt) {
+    const av = this.av, p = av.g.position;
+    let f = 0, s = 0;
+    if (!this.locked) {
+      if (Keys.KeyW || Keys.ArrowUp) f += 1; if (Keys.KeyS || Keys.ArrowDown) f -= 1;
+      if (Keys.KeyD || (!G.fpMode && Keys.ArrowRight)) s += 1; if (Keys.KeyA || (!G.fpMode && Keys.ArrowLeft)) s -= 1;
+    }
+    if (G.fpMode && !this.locked) { if (Keys.ArrowLeft) G.camYaw += 2.2 * dt; if (Keys.ArrowRight) G.camYaw -= 2.2 * dt; }
+    const y = G.camYaw;
+    let mx = -Math.sin(y) * f + Math.cos(y) * s, mz = -Math.cos(y) * f - Math.sin(y) * s;
+    const len = Math.hypot(mx, mz);
+    av.moving = len > 0;
+    if (len > 0) {
+      mx /= len; mz /= len;
+      const n = this.constrain(p.x, p.z, p.x + mx * this.speed * dt, p.z + mz * this.speed * dt);
+      p.x = n.x; p.z = n.z;
+      if (av.pose < 0 && !G.fpMode) { let dr = Math.atan2(mx, mz) - av.g.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); av.g.rotation.y += dr * Math.min(1, dt * 12); }
+    }
+    if (G.fpMode && av.pose < 0) av.g.rotation.y = G.camYaw + Math.PI; // 몸은 보는 방향
+    av.animate(dt);
+  }
+}
+
+// ---------- 네트워크 (PeerJS, 방장 중심) ----------
+const Net = {
+  peer: null, isHost: false, conns: {}, hostConn: null, myId: null, prefix: 'coopesc26kr-',
+  onMsg: null, onHostMsg: null, onJoin: null, onLeave: null, onHostLost: null,
+  code() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.floor(Math.random() * A.length)]; return s; },
+  create(ok, fail) {
+    this.close(); const code = this.code();
+    if (typeof Peer === 'undefined') { fail('인터넷 연결이 필요해요 (연결 도구를 못 불러왔어요)'); return; }
+    const peer = this.peer = new Peer(this.prefix + code);
+    const to = setTimeout(() => fail('연결 서버가 응답하지 않아요. 인터넷을 확인해 주세요.'), 12000);
+    peer.on('open', id => { clearTimeout(to); this.isHost = true; this.myId = id; ok(code); });
+    peer.on('connection', c => {
+      c.on('open', () => { this.conns[c.peer] = c; this.onJoin && this.onJoin(c.peer, c.metadata || {}, c); });
+      c.on('data', d => this._fromClient(c.peer, d));
+      c.on('close', () => { delete this.conns[c.peer]; this.onLeave && this.onLeave(c.peer); });
+    });
+    peer.on('error', e => { clearTimeout(to); if (e.type === 'unavailable-id') fail('코드가 겹쳤어요. 다시 눌러 주세요.'); else fail('연결 오류: ' + e.type); });
+  },
+  join(code, name, ok, fail) {
+    this.close();
+    if (typeof Peer === 'undefined') { fail('인터넷 연결이 필요해요'); return; }
+    const peer = this.peer = new Peer();
+    const to = setTimeout(() => fail('방에 연결하지 못했어요. 코드를 확인해 주세요.'), 12000);
+    peer.on('open', id => {
+      this.myId = id; this.isHost = false;
+      const c = this.hostConn = peer.connect(this.prefix + code.toUpperCase(), { metadata: { name }, reliable: true });
+      c.on('open', () => { clearTimeout(to); ok(); });
+      c.on('data', d => this._handle(d));
+      c.on('close', () => { if (this.hostConn === c) this.onHostLost && this.onHostLost(); });
+    });
+    peer.on('error', e => { clearTimeout(to); fail(e.type === 'peer-unavailable' ? '그 코드의 방을 찾을 수 없어요.' : '연결 오류: ' + e.type); });
+  },
+  // 모두에게 (나 포함). 손님은 방장에게 보내고 방장이 다시 모두에게 돌려줌
+  emit(msg) {
+    if (this.isHost) { this._handle(msg); for (const id in this.conns) { try { this.conns[id].send(msg); } catch (e) { } } }
+    else if (this.hostConn) { try { this.hostConn.send(msg); } catch (e) { } }
+  },
+  sendTo(id, msg) { if (this.isHost && this.conns[id]) try { this.conns[id].send(msg); } catch (e) { } },
+  _fromClient(id, msg) {
+    msg._from = id;
+    if (this.onHostMsg && this.onHostMsg(id, msg)) return; // 방장이 처리하고 끝
+    this.emit(msg);
+  },
+  _handle(msg) { if (this.onMsg) try { this.onMsg(msg); } catch (e) { console.error(e); } },
+  close() {
+    const p = this.peer;
+    this.peer = null; this.hostConn = null; this.conns = {}; this.isHost = false;
+    this.onMsg = this.onHostMsg = this.onJoin = this.onLeave = this.onHostLost = null;
+    if (p) try { p.destroy(); } catch (e) { }
+  },
+};
+
+// ---------- 비밀번호 자물쇠 창 ----------
+function codeDialog({ title, text, count, onTry, onClose }) {
+  const vals = Array(count).fill(0), nums = [];
+  let cur = 0;
+  const msg = h('div', { class: 'msg' });
+  const mark = () => nums.forEach((n, i) => n.classList.toggle('cur', i === cur));
+  const set = (i, v) => { vals[i] = (v + 10) % 10; nums[i].textContent = vals[i]; };
+  const box = h('div', { class: 'panel lock-ui' },
+    h('h3', null, title),
+    h('div', { class: 'lock-text' }, text),
+    h('div', { class: 'dials' }, vals.map((v, i) => {
+      const n = h('div', { class: 'num', onclick: () => { cur = i; mark(); } }, '0'); nums.push(n);
+      return h('div', { class: 'dial' },
+        h('button', { onclick: () => set(i, vals[i] + 1) }, '▲'), n, h('button', { onclick: () => set(i, vals[i] - 1) }, '▼'));
+    })),
+    h('div', { class: 'btn-row' },
+      h('button', { class: 'wbtn green', onclick: () => submit() }, '열기 (Enter)'),
+      h('button', { class: 'wbtn', onclick: () => close() }, '닫기 (Esc)')),
+    msg, h('div', { class: 'small-tip' }, '숫자키로 바로 입력할 수 있어요'));
+  function submit() { const r = onTry(vals.slice()); if (r === true) close(); else if (r) fail(r); }
+  function fail(t) { msg.textContent = t; box.classList.remove('shake'); void box.offsetWidth; box.classList.add('shake'); }
+  function key(e) {
+    if (/^Digit\d$/.test(e.code) || /^Numpad\d$/.test(e.code)) { set(cur, +e.code.slice(-1)); cur = Math.min(count - 1, cur + 1); mark(); return true; }
+    if (e.code === 'Backspace') { cur = Math.max(0, cur - 1); mark(); return true; }
+    if (e.code === 'Enter' || e.code === 'NumpadEnter') { submit(); return true; }
+    if (e.code === 'Escape') { close(); return true; }
+    return false;
+  }
+  function close() { box.remove(); onClose && onClose(); }
+  $('#hud').append(box); mark();
+  return { close, key, fail, el: box };
+}
