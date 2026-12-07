@@ -96,3 +96,27 @@ body.danger::after{content:'';position:fixed;inset:0;pointer-events:none;z-index
 .wake{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(20,16,30,.82);border:2px solid #4a3f66;border-radius:12px;padding:6px 20px;font-size:22px;color:#fff;white-space:nowrap}
 .wake.soon{border-color:#ffd21f;color:#ffd21f}
 .wake.awake{border-color:#e0584a;color:#ffb4a4;font-size:18px}
+
+/* 2판: 살펴보기 · 가방 · 자물쇠 그림 · 연습 안내 */
+.invrow{display:flex;flex-wrap:wrap;gap:4px;max-width:270px}
+.invrow canvas{width:64px;height:32px;background:rgba(255,255,255,.08);border-radius:6px}
+.inspect{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(24,20,32,.96);border:3px solid var(--line);text-align:center;z-index:12;padding:14px}
+.bigcv{display:block;max-width:80vw;max-height:66vh;border-radius:10px}
+.bag{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(24,20,32,.96);border:3px solid var(--line);text-align:center;z-index:12;min-width:360px;max-width:92vw}
+.bag h3{margin:0 0 10px;font-weight:normal;color:var(--accent)}
+.baggrid{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-height:62vh;overflow:auto}
+.bagitem{background:#ece6f7;border-radius:10px;padding:6px;cursor:pointer}
+.bagitem canvas{display:block;width:240px;height:120px}
+.lock-ui{max-height:92vh;overflow:auto}
+.lsec{position:relative;background:rgba(0,0,0,.22);border-radius:10px;padding:8px;margin-bottom:10px}
+.lsec .glyph{display:block;width:360px;max-width:80vw;height:auto;margin:0 auto 8px;border-radius:10px}
+.lsec.done{opacity:.6}
+.okmark{position:absolute;right:14px;top:8px;font-size:40px;color:#7fe08f}
+.slots{display:flex;gap:8px;justify-content:center;margin:4px 0 10px}
+.slot{width:46px;height:46px;border-radius:8px;background:#e9e4d8;color:#222;font-size:30px;display:flex;align-items:center;justify-content:center;border:3px solid #1a1c20}
+.pad{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+.pbtn{font-family:inherit;font-size:26px;width:56px;height:56px;border-radius:12px;border:3px solid #1a1c20;background:#cfd3d6;cursor:pointer}
+.pbtn:active{transform:translateY(2px)}
+.tutor{position:fixed;top:12px;left:50%;transform:translateX(-50%);max-width:min(680px,70vw);font-size:18px;line-height:1.6;z-index:7;border-color:var(--accent)}
+.tutor .ttext{white-space:pre-line}
+.tutor .thint{margin-top:6px;color:#9fe3ff;font-size:16px}

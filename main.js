@@ -7,6 +7,7 @@ const App = {
     let nm = ''; try { nm = localStorage.getItem('coopesc-name') || ''; } catch (e) { }
     $('#my-name').value = nm || ('플레이어' + Math.floor(Math.random() * 90 + 10));
     $('#btn-host').onclick = () => this.host();
+    $('#btn-tut').onclick = () => this.startTutorial();
     $('#btn-join').onclick = () => this.join();
     $('#join-code').addEventListener('keydown', e => { if (e.key === 'Enter') this.join(); });
     $('#btn-start').onclick = () => this.startGame();
@@ -102,6 +103,13 @@ const App = {
       this.showRoom(true); this.pushLobby();
     } else { this.showRoom(false); Net.onHostLost = () => { toast('방장과 연결이 끊어졌어요'); this.toMenu(); }; }
   },
+  // 혼자 하는 연습판: 인터넷 연결 없이 내 컴퓨터에서만 돌아감
+  startTutorial() {
+    Net.close(); Net.isHost = true; Net.myId = 'me'; Net.conns = {};
+    this.inGame = true; showScreen(null);
+    Game.start({ tutorial: true, stage: 0, variant: 0, players: [{ id: 'me', name: this.name(), team: 'A', color: PCOLORS[0] }] });
+  },
+  endTutorial() { Game.stop(); this.inGame = false; Net.isHost = false; Net.myId = null; this.menuScene(); showScreen('start'); },
   toMenu() {
     if (this.inGame) Game.stop();
     this.inGame = false; Net.close(); this.menuScene(); showScreen('start');

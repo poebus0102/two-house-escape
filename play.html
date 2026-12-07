@@ -7,7 +7,7 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏚️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -20,15 +20,16 @@
     <div class="rules">
       👥 2~10명이 <b>A집</b>과 <b>B집</b>으로 반반 나뉘어 갇혀요<br>
       🪟 가운데 <b>관찰실</b>은 유리벽으로 나뉘어 있어서 서로 볼 수만 있어요<br>
-      📜 내 집과 관찰실에는 <b>다른 집 자물쇠의 힌트</b>가 있어요<br>
+      🔍 집 안을 뒤져 퍼즐을 풀면, <b>상대 집 문을 여는 숫자</b>가 나와요<br>
       🙆 채팅·말은 금지! <b>숫자키 0~9</b>로 캐릭터가 숫자 자세를 취해요<br>
-      👹 집주인에게 잡히면 유령이 되어 관전해요 · 관찰실엔 못 들어와요<br>
+      👹 5분 뒤 집주인이 깨어나요 · 잡히면 유령 · 관찰실엔 못 들어와요<br>
       🫥 환풍구에 숨으면 안전 (최대 30초, 나온 뒤 10초 쿨타임)<br>
       🚪 두 집 모두 탈출하면 성공 · 한 집이 전멸하면 실패
     </div>
     <label class="field">내 이름 <input id="my-name" maxlength="8"></label>
     <div class="row">
       <button class="btn big" id="btn-host">방 만들기</button>
+      <button class="btn big green" id="btn-tut">혼자 연습하기</button>
     </div>
     <div class="row">
       <input id="join-code" maxlength="5" placeholder="참가 코드">
@@ -61,12 +62,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="pose.js?v=6"></script>
-<script src="core.js?v=6"></script>
-<script src="maps.js?v=6"></script>
-<script src="world.js?v=6"></script>
-<script src="owner.js?v=6"></script>
-<script src="game.js?v=6"></script>
-<script src="main.js?v=6"></script>
+<script src="pose.js?v=7"></script>
+<script src="core.js?v=7"></script>
+<script src="clues.js?v=7"></script>
+<script src="maps.js?v=7"></script>
+<script src="world.js?v=7"></script>
+<script src="owner.js?v=7"></script>
+<script src="game.js?v=7"></script>
+<script src="tutorial.js?v=7"></script>
+<script src="main.js?v=7"></script>
 </body>
 </html>

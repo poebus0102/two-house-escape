@@ -169,59 +169,49 @@ class Avatar {
     if (owner) this.g.scale.setScalar(1.3);
     this.pose = -1; this.poseT = 0; this.walkT = 0; this.target = null; this.moving = false;
   }
-  // 플레이어: 손전등을 든 펭귄. 목도리·모자 색으로 누군지 구분
+  // 플레이어: 둥글고 단순한 펭귄. 털모자·목도리 색으로 누군지 구분
   penguin(color, name) {
-    const black = new THREE.MeshLambertMaterial({ color: '#23262e' });
-    const white = new THREE.MeshLambertMaterial({ color: '#f4f4f0' });
-    const orange = new THREE.MeshLambertMaterial({ color: '#ff9a2e' });
+    const black = new THREE.MeshLambertMaterial({ color: '#2d3240' });
+    const white = new THREE.MeshLambertMaterial({ color: '#f7f5ef' });
+    const orange = new THREE.MeshLambertMaterial({ color: '#ffaa3c' });
     const team = new THREE.MeshLambertMaterial({ color });
     const glove = new THREE.MeshLambertMaterial({ color: GLOVE });
-    const eyeM = new THREE.MeshBasicMaterial({ color: '#111' });
+    const eyeM = new THREE.MeshBasicMaterial({ color: '#15151a' });
+    const pink = new THREE.MeshBasicMaterial({ color: '#ffb3b3', transparent: true, opacity: 0.6 });
     this.mats = [black, white, orange, team, glove];
-    const sph = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
-    const body = sph(0.46, black, 0, 0.78, 0, 1, 1.3, 0.92);
-    const belly = sph(0.4, white, 0, 0.72, 0.17, 0.88, 1.18, 0.75);
-    this.g.add(body, belly);
-    // 머리
-    this.head = new THREE.Group();
-    const head = sph(0.32, black, 0, 1.5, 0);
-    const face = sph(0.24, white, 0, 1.47, 0.16, 1, 0.95, 0.72);
-    const e1 = sph(0.05, eyeM, -0.1, 1.56, 0.29), e2 = sph(0.05, eyeM, 0.1, 1.56, 0.29);
-    const s1 = sph(0.018, white, -0.09, 1.58, 0.335), s2 = sph(0.018, white, 0.11, 1.58, 0.335);
-    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.22, 12), orange); beak.rotation.x = Math.PI / 2; beak.position.set(0, 1.46, 0.36);
-    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), team); hat.position.set(0, 1.62, -0.02);
-    const pom = sph(0.08, white, 0, 1.94, -0.02);
-    this.head.add(head, face, e1, e2, s1, s2, beak, hat, pom);
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.07, 8, 24), team); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.2;
-    this.g.add(this.head, scarf);
+    const sph = (r, mat, x, y, z, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 18), mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); return m; };
+    // 몸 = 머리까지 이어진 콩 모양 하나
+    const prof = [[0, 0], [0.3, 0.04], [0.46, 0.18], [0.54, 0.45], [0.53, 0.75], [0.47, 1.05], [0.41, 1.3], [0.36, 1.48], [0.26, 1.66], [0.12, 1.75], [0, 1.77]].map(([r, y]) => new THREE.Vector2(r, y));
+    const body = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(prof).getPoints(40), 32), black);
+    const b = this.b = new THREE.Group(); this.g.add(b);
+    b.add(body);
+    b.add(sph(0.44, white, 0, 0.68, 0.17, 0.95, 1.2, 0.8));        // 배
+    b.add(sph(0.29, white, 0, 1.4, 0.2, 1.05, 0.9, 0.75));          // 얼굴
+    b.add(sph(0.055, eyeM, -0.12, 1.45, 0.4), sph(0.055, eyeM, 0.12, 1.45, 0.4));
+    b.add(sph(0.018, white, -0.105, 1.47, 0.45), sph(0.018, white, 0.135, 1.47, 0.45));
+    b.add(sph(0.05, pink, -0.2, 1.34, 0.36, 1, 0.6, 0.4), sph(0.05, pink, 0.2, 1.34, 0.36, 1, 0.6, 0.4));
+    b.add(sph(0.085, orange, 0, 1.33, 0.44, 1.3, 0.7, 1.1));       // 부리
+    // 털모자 + 목도리
+    const hat = new THREE.Mesh(new THREE.SphereGeometry(0.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), team); hat.position.set(0, 1.56, -0.01); hat.scale.set(1.05, 0.9, 1.05);
+    const brim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.05, 10, 28), team); brim.rotation.x = Math.PI / 2; brim.position.set(0, 1.57, -0.01);
+    b.add(hat, brim, sph(0.08, white, 0, 1.86, -0.02));
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.07, 10, 28), team); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.16; scarf.scale.set(1, 1.02, 1);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.32, 0.05), team); tail.position.set(0.2, 1.0, 0.4); tail.rotation.z = 0.15;
+    b.add(scarf, tail);
+    this.head = new THREE.Group(); b.add(this.head);
     // 날개(팔): 어깨에서 돌림. 숫자 자세가 멀리서도 보이게 길쭉하게
-    const wing = (side, handMat, torch) => {
-      const p = new THREE.Group(); p.position.set(side * 0.44, 1.18, 0);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.68, 0.26), black); m.position.y = -0.34;
-      const hand = sph(handMat === glove ? 0.15 : 0.09, handMat, 0, -0.72, 0);
-      p.add(m, hand);
-      if (torch) {
-        // 손전등: 날개 끝에서 앞을 향함, 앞쪽이 노랗게 빛남
-        const t = new THREE.Group(); t.position.set(0, -0.7, 0.08);
-        const bodyT = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 10), new THREE.MeshLambertMaterial({ color: '#6c7480' })); bodyT.rotation.x = Math.PI / 2;
-        const headT = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.06, 0.1, 12), new THREE.MeshLambertMaterial({ color: '#8a929e' })); headT.rotation.x = Math.PI / 2; headT.position.z = 0.18;
-        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.075, 12), new THREE.MeshBasicMaterial({ color: '#fff3b0' })); lens.position.z = 0.235;
-        const glow = new THREE.Mesh(new THREE.ConeGeometry(0.35, 1.2, 16, 1, true), new THREE.MeshBasicMaterial({ color: '#fff3b0', transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
-        glow.rotation.x = -Math.PI / 2; glow.position.z = 0.83;
-        t.add(bodyT, headT, lens, glow); p.add(t); this.torch = t;
-      }
+    const wing = (side, tipMat, tipR) => {
+      const p = new THREE.Group(); p.position.set(side * 0.5, 1.12, 0);
+      p.add(sph(0.2, black, 0, -0.36, 0, 0.42, 2.0, 0.85));
+      p.add(sph(tipR, tipMat, 0, -0.74, 0));
       return p;
     };
-    this.armL = wing(-1, black, true); this.armR = wing(1, glove, false);
-    const foot = (side) => {
-      const p = new THREE.Group(); p.position.set(side * 0.18, 0.1, 0.05);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.07, 0.32), orange); m.position.set(0, -0.06, 0.06);
-      p.add(m); return p;
-    };
+    this.armL = wing(-1, black, 0.09); this.armR = wing(1, glove, 0.15);
+    const foot = side => { const p = new THREE.Group(); p.position.set(side * 0.2, 0.04, 0.12); p.add(sph(0.13, orange, 0, 0, 0.06, 1, 0.35, 1.5)); return p; };
     this.legL = foot(-1); this.legR = foot(1);
-    this.g.add(this.armL, this.armR, this.legL, this.legR);
-    if (name) { this.tag = textSprite(name, { scale: 0.4 }); this.tag.position.y = 2.3; this.g.add(this.tag); }
-    this.pose = -1; this.poseT = 0; this.walkT = 0; this.target = null; this.moving = false;
+    b.add(this.armL, this.armR); this.g.add(this.legL, this.legR);
+    if (name) { this.tag = textSprite(name, { scale: 0.4 }); this.tag.position.y = 2.25; this.g.add(this.tag); }
+    this.pose = -1; this.poseT = 0; this.walkT = 0; this.idleT = Math.random() * 6; this.target = null; this.moving = false;
   }
   get pos() { return this.g.position; }
   setPose(n) { this.pose = n; this.poseT = 3; }
@@ -241,6 +231,17 @@ class Avatar {
     const sw = this.moving ? Math.sin(this.walkT) * 0.6 : 0;
     this.legL.rotation.x = sw; this.legR.rotation.x = -sw;
     let aL = { x: -sw * 0.8, z: -0.08 }, aR = { x: sw * 0.8, z: 0.08 };
+    if (this.b) {
+      // 펭귄: 뒤뚱뒤뚱 좌우로 흔들고, 서 있을 때는 숨 쉬듯 살짝
+      this.idleT += dt;
+      const L2 = (a, b) => a + (b - a) * Math.min(1, dt * 10);
+      this.b.rotation.z = L2(this.b.rotation.z, this.moving ? Math.sin(this.walkT) * 0.13 : 0);
+      this.b.position.y = this.moving ? Math.abs(Math.cos(this.walkT)) * 0.05 : 0;
+      const br = 1 + Math.sin(this.idleT * 2.2) * 0.012; this.b.scale.set(1 / Math.sqrt(br), br, 1 / Math.sqrt(br));
+      aL = { x: 0, z: -0.18 - Math.abs(sw) * 0.25 }; aR = { x: 0, z: 0.18 + Math.abs(sw) * 0.25 };
+      this.legL.position.y = 0.04 + Math.max(0, sw) * 0.08; this.legR.position.y = 0.04 + Math.max(0, -sw) * 0.08;
+      this.legL.rotation.x = this.legR.rotation.x = 0;
+    }
     if (this.pose >= 0 && this.poseT > 0) {
       this.poseT -= dt;
       const p = POSES[this.pose], rad = d => d * Math.PI / 180;
