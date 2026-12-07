@@ -42,7 +42,7 @@ const App = {
     const name = this.name(); this.msg('방을 만드는 중…');
     Net.create(code => {
       this.lobby = [{ id: Net.myId, name }];
-      this.stage = Math.min(20, this.cleared() + 1);
+      this.stage = Math.min(Maps.MAX_STAGE, this.cleared() + 1);
       $('#room-code').textContent = code;
       Net.onMsg = m => this.lobbyMsg(m);
       this.showRoom(true); this.pushLobby(); this.msg('');
@@ -66,7 +66,7 @@ const App = {
     $('#guest-wait').classList.toggle('hidden', isHost);
   },
   teams(list) { return list.map((p, i) => Object.assign({}, p, { team: i % 2 === 0 ? 'A' : 'B', color: PCOLORS[i % PCOLORS.length] })); },
-  pushLobby() { if (Net.isHost) Net.emit({ t: 'lobby', players: this.lobby, stage: this.stage, max: Math.min(20, this.cleared() + 1) }); },
+  pushLobby() { if (Net.isHost) Net.emit({ t: 'lobby', players: this.lobby, stage: this.stage, max: Math.min(Maps.MAX_STAGE, this.cleared() + 1) }); },
   lobbyMsg(m) {
     if (m.t === 'lobby') {
       const ps = this.teams(m.players);
@@ -98,7 +98,7 @@ const App = {
     Net.onMsg = m => this.lobbyMsg(m);
     if (Net.isHost) {
       Net.onLeave = id => { this.lobby = this.lobby.filter(p => p.id !== id); this.pushLobby(); };
-      this.stage = Math.min(20, Math.max(this.stage, this.cleared() + 1) );
+      this.stage = Math.min(Maps.MAX_STAGE, Math.max(this.stage, this.cleared() + 1) );
       this.showRoom(true); this.pushLobby();
     } else { this.showRoom(false); Net.onHostLost = () => { toast('방장과 연결이 끊어졌어요'); this.toMenu(); }; }
   },

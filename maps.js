@@ -1,5 +1,5 @@
 // ===== 맵·퍼즐 생성기 =====
-// Maps.generate(단계 1~20, 맵번호 0~4) → 항상 같은 맵. 브라우저와 Node 모두에서 동작 (THREE 사용 안 함).
+// Maps.generate(단계 1~10, 맵번호 0~4) → 항상 같은 맵. 브라우저와 Node 모두에서 동작 (THREE 사용 안 함).
 // 좌표: 관찰실은 x -5~5, z -5~5 (가운데 x=0 유리벽). A집은 x<-5 쪽, B집은 x>5 쪽.
 // 방은 지름/한 변 10 (동그란 방 또는 네모난 방). 방과 방 사이는 길이 6, 폭 2의 복도. 문은 복도 가운데.
 (function (root) {
@@ -8,7 +8,7 @@
   const pk = (r, arr) => arr[Math.floor(r() * arr.length)];
   function shuf(r, arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
-  const S = 10, CORR = 6, PITCH = S + CORR;
+  const S = 10, CORR = 6, PITCH = S + CORR, MAX_STAGE = 10;
   const ROOM_NAMES = ['거실', '부엌', '서재', '침실', '욕실', '창고', '다락방', '식당', '작업실', '옷방', '음악실', '온실'];
   const COLORS = { red: '빨강', blue: '파랑', green: '초록', yellow: '노랑', purple: '보라' };
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -65,15 +65,15 @@
   const MID_SLOTS = [[-1.8, -1.8], [1.8, -1.8], [-1.8, 1.8], [1.8, 1.8], [0, -1.8], [0, 1.8], [-1.8, 0], [1.8, 0]];
 
   function generate(stage, variant) {
-    stage = Math.max(1, Math.min(20, stage | 0)); variant = Math.max(0, Math.min(4, variant | 0));
+    stage = Math.max(1, Math.min(MAX_STAGE, stage | 0)); variant = Math.max(0, Math.min(4, variant | 0));
     const r = rng(stage * 7919 + variant * 104729 + 12345);
-    const f = (stage - 1) / 19; // 0 ~ 1 난이도
+    const f = (stage - 1) / (MAX_STAGE - 1); // 0 ~ 1 난이도 (단계가 오를수록 커짐)
     const n = 3 + Math.round(f * 5); // 방 3 ~ 8
-    const D = stage <= 6 ? 3 : stage <= 13 ? 4 : 5; // 자물쇠 자리 수
+    const D = stage <= 3 ? 3 : stage <= 7 ? 4 : 5; // 자물쇠 자리 수
     const pKey = 0.45 - 0.3 * f;
     const pCross = 0.3 + 0.5 * f;
     const pHide = 0.15 + 0.55 * f; // 쪽지를 상자 속에 숨길 확률
-    const tfPool = stage <= 3 ? ['same', 'rev'] : stage <= 10 ? ['same', 'rev', 'plus'] : ['rev', 'plus', 'minus', 'revplus'];
+    const tfPool = stage <= 2 ? ['same', 'rev'] : stage <= 5 ? ['same', 'rev', 'plus'] : ['rev', 'plus', 'minus', 'revplus'];
 
     const H = {};
     for (const t of ['A', 'B']) {
@@ -205,7 +205,7 @@
     return { stage, variant, digits: D, houses, obs };
   }
 
-  const Maps = { generate, applyTf, ROOM_SIZE: S, CORR, PITCH, COLORS, TEAM_NAME };
+  const Maps = { generate, applyTf, MAX_STAGE, ROOM_SIZE: S, CORR, PITCH, COLORS, TEAM_NAME };
   root.Maps = Maps;
   if (typeof module !== 'undefined' && module.exports) module.exports = Maps;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -3,67 +3,162 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>두 집 탈출</title>
+<title>두 집 탈출 — 말 없이 몸짓으로 푸는 협동 탈출 게임</title>
+<meta name="description" content="2~10명이 두 집에 나뉘어 갇혀, 유리벽 너머 친구에게 몸짓 숫자로만 힌트를 알려 주며 탈출하는 3D 협동 게임">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏚️</text></svg>">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="home.css">
 </head>
 <body>
-<canvas id="c"></canvas>
+<nav><div class="wrap">
+  <a class="logo" href="#top">두 집 탈출</a>
+  <a href="#how">게임 방법</a>
+  <a href="#poses">숫자 자세</a>
+  <a href="#stages">10단계</a>
+  <a href="#keys">조작법</a>
+  <a class="btn" href="play.html">게임하기</a>
+</div></nav>
 
-<!-- 시작 화면 -->
-<div id="screen-start" class="screen">
-  <div class="card">
-    <div class="title">두 집 탈출</div>
-    <div class="sub">말은 못 해요. 몸으로 숫자를 보여 주세요.</div>
+<main id="top">
+  <div class="wrap hero">
+    <div>
+      <h1>두 집 탈출</h1>
+      <p class="sub">말은 못 해요. 몸으로 숫자를 보여 주세요.</p>
+      <p>친구들이 두 집에 반씩 나뉘어 갇혀요. 내 집 자물쇠의 힌트는 상대 집에 있어요. 유리벽 너머 친구에게 몸짓 숫자로만 알려 주며, 집주인을 피해 두 집 모두 탈출하면 성공이에요.</p>
+      <div class="cta">
+        <a class="btn" href="play.html">게임하러 가기</a>
+        <a class="btn ghost" href="#how">어떻게 해요?</a>
+      </div>
+      <div class="facts"><span>2~10명</span><span>컴퓨터 여러 대로 온라인</span><span>1인칭 3D</span><span>10단계 × 맵 5개</span><span>설치 필요 없음</span></div>
+    </div>
+    <div class="glass" aria-label="유리벽을 사이에 두고 몸짓으로 숫자를 알려 주는 모습">
+      <div class="pane"><b style="color:#2f5a9c">A집</b><canvas id="poseA" width="150" height="170"></canvas></div>
+      <div class="wall"></div>
+      <div class="pane"><b style="color:#6e3a92">B집</b><canvas id="poseB" width="150" height="170"></canvas></div>
+      <div class="cap">관찰실 유리벽 너머로 숫자 <b id="poseNum" style="color:var(--accent)">3</b> 을(를) 알려 주는 중</div>
+    </div>
+  </div>
+
+  <section id="how"><div class="wrap">
+    <h2>게임 방법</h2>
+    <p class="lead">채팅도, 말도 없어요. 보는 것과 몸짓만으로 서로를 도와야 해요.</p>
+    <div class="steps">
+      <div class="step"><span class="num">1</span><h3>방 만들기</h3><p>한 명이 방을 만들면 5글자 코드가 나와요. 친구들은 각자 컴퓨터에서 코드로 참가해요.</p></div>
+      <div class="step"><span class="num">2</span><h3>두 집으로 나뉘기</h3><p>들어온 순서대로 A집, B집에 반씩 들어가요. 집은 어둡고 손전등만 있어요.</p></div>
+      <div class="step"><span class="num">3</span><h3>힌트 찾기</h3><p>쪽지와 상자를 뒤져요. "B집 3번 문에 보낼 숫자"처럼 상대 집을 위한 힌트가 섞여 있어요.</p></div>
+      <div class="step"><span class="num">4</span><h3>몸짓으로 알려 주기</h3><p>관찰실 유리벽 앞에서 숫자 자세를 취해 친구에게 알려 줘요. 두 집 다 나가면 성공!</p></div>
+    </div>
     <div class="rules">
-      👥 2~10명이 <b>A집</b>과 <b>B집</b>으로 반반 나뉘어 갇혀요<br>
-      🪟 가운데 <b>관찰실</b>은 유리벽으로 나뉘어 있어서 서로 볼 수만 있어요<br>
-      📜 내 집과 관찰실에는 <b>다른 집 자물쇠의 힌트</b>가 있어요<br>
-      🙆 채팅·말은 금지! <b>숫자키 0~9</b>로 캐릭터가 숫자 자세를 취해요<br>
-      👹 집주인에게 잡히면 유령이 되어 관전해요 · 관찰실엔 못 들어와요<br>
-      🫥 환풍구에 숨으면 안전 (최대 30초, 나온 뒤 10초 쿨타임)<br>
-      🚪 두 집 모두 탈출하면 성공 · 한 집이 전멸하면 실패
+      <div><b>관찰실</b> — 가운데 방은 유리벽으로 나뉘어 서로 보기만 할 수 있어요. 집주인은 못 들어와요.</div>
+      <div><b>집주인</b> — 10초 뒤 깨어나 돌아다녀요. 잡히면 유령이 되어 관전해요.</div>
+      <div><b>환풍구</b> — 숨으면 안전해요. 최대 30초, 나온 뒤 10초는 다시 못 들어가요.</div>
+      <div><b>틀리면 위험</b> — 비밀번호를 틀리면 소리가 나서 집주인이 그쪽으로 와요.</div>
+      <div><b>자물쇠</b> — 열쇠 문, 쪽지 번호 문, 상자 세기 문, 상대 집 힌트 문이 있어요.</div>
+      <div><b>끝나는 조건</b> — 두 집 모두 탈출하면 성공, 한 집이라도 전멸하면 실패예요.</div>
     </div>
-    <label class="field">내 이름 <input id="my-name" maxlength="8"></label>
-    <div class="row">
-      <button class="btn big" id="btn-host">방 만들기</button>
-    </div>
-    <div class="row">
-      <input id="join-code" maxlength="5" placeholder="참가 코드">
-      <button class="btn" id="btn-join">코드로 참가</button>
-    </div>
-    <div class="lobby-msg" id="lobby-msg"></div>
-  </div>
-</div>
+  </div></section>
 
-<!-- 로비 -->
-<div id="screen-lobby" class="screen hidden">
-  <div class="card">
-    <div class="code-box">방 코드 <b id="room-code">-----</b></div>
-    <div class="tip">친구에게 이 코드를 알려 주세요 · <span id="lobby-count"></span></div>
-    <div id="player-list"></div>
-    <div id="host-ctrl">
-      <label class="field">단계 <select id="stage-sel"></select></label>
-      <button class="btn big green" id="btn-start">게임 시작</button>
-      <div class="tip" id="start-tip"></div>
+  <section id="poses"><div class="wrap">
+    <h2>숫자 자세</h2>
+    <p class="lead">숫자키 0~9를 누르면 내 펭귄이 그 자세를 3초 동안 해요. 노란 장갑 낀 팔이 보는 사람의 오른쪽이에요.</p>
+    <div class="poses" id="poseList"></div>
+    <p class="tip">팁: 숫자 여러 개를 보낼 때는 한 자세씩 천천히, 앞 숫자부터 보여 주세요.</p>
+  </div></section>
+
+  <section id="stages"><div class="wrap">
+    <h2>10단계 난이도</h2>
+    <p class="lead">단계가 오를수록 방이 많아지고, 비밀번호가 길어지고, 집주인이 빨라져요. 한 단계를 깨야 다음 단계가 열려요. 줄을 누르면 아래에 그 단계의 맵이 나와요.</p>
+    <table>
+      <thead><tr><th>단계</th><th>집마다 방</th><th>비밀번호 자리</th><th>자물쇠(집마다)</th><th>집주인 속도</th><th class="tf">숫자 바꾸기 규칙</th></tr></thead>
+      <tbody id="stageRows"></tbody>
+    </table>
+
+    <div class="viewer">
+      <div class="vctrl">
+        <span class="title" id="vTitle">1단계 맵</span>
+        <span id="vMaps"></span>
+        <label><input type="checkbox" id="vObjs" checked> 물건 표시</label>
+      </div>
+      <canvas id="mapcv"></canvas>
+      <div class="legend">
+        <span style="--c:#5a86c8">A집</span><span style="--c:#a874c8">B집</span><span style="--c:#60d0ff">관찰실 유리벽</span>
+        <span style="--c:#e0a030">열쇠 문</span><span style="--c:#b07cf0">번호 문</span><span style="--c:#40d070">탈출문</span>
+        <span style="--c:#ff4060">집주인 시작 방</span><span style="--c:#9aa0a8">환풍구</span><span style="--c:#a0703a">상자</span><span style="--c:#f2ecd8">쪽지</span>
+      </div>
     </div>
-    <div id="guest-wait" class="tip">방장이 시작하기를 기다리는 중… (<span id="stage-show"></span>)</div>
-    <button class="btn small" id="btn-leave">나가기</button>
-  </div>
-</div>
+  </div></section>
 
-<div id="hud" class="hidden"></div>
-<div id="result" class="hidden"><div class="card"><div class="title small" id="result-title"></div><div id="result-sub"></div></div></div>
+  <section id="keys"><div class="wrap">
+    <h2>조작법</h2>
+    <p class="lead">게임 화면을 한 번 클릭하면 마우스로 둘러볼 수 있고, 소리도 켜져요.</p>
+    <div class="keys">
+      <div class="key"><kbd>W A S D</kbd><span>걷기</span></div>
+      <div class="key"><kbd>마우스</kbd><span>1인칭으로 둘러보기</span></div>
+      <div class="key"><kbd>← →</kbd><span>마우스 없이 몸 돌리기</span></div>
+      <div class="key"><kbd>E</kbd><span>쪽지 읽기, 상자·문 열기, 환풍구 숨기</span></div>
+      <div class="key"><kbd>0 ~ 9</kbd><span>숫자 자세 취하기</span></div>
+      <div class="key"><kbd>Tab</kbd><span>유령일 때 관전할 친구 바꾸기</span></div>
+    </div>
+  </div></section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
-<script src="core.js"></script>
+  <section class="final"><div class="wrap">
+    <h2>친구들과 같이 탈출해 볼까요?</h2>
+    <p class="lead">같은 링크를 친구들에게 보내고, 한 명이 방을 만들면 시작이에요.</p>
+    <a class="btn" href="play.html">게임하러 가기</a>
+  </div></section>
+</main>
+
+<footer><div class="wrap">영재원 과제 · AI와 함께 만든 협동 탈출 게임</div></footer>
+
+<script src="pose.js"></script>
 <script src="maps.js"></script>
-<script src="world.js"></script>
-<script src="owner.js"></script>
-<script src="game.js"></script>
-<script src="main.js"></script>
+<script src="mapview.js"></script>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+
+  // 위쪽 그림: 양쪽 펭귄이 번갈아 숫자를 보여 줌
+  const drawBig = (cv, n) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); drawPose(g, 75, 78, 2, n); };
+  let k = 0; const seq = [3, 1, 4, 1, 5, 9, 2, 6];
+  const tick = () => { const n = seq[k++ % seq.length]; drawBig($('poseA'), n); drawBig($('poseB'), 0); $('poseNum').textContent = n; };
+  tick(); setInterval(tick, 1600);
+
+  // 숫자 자세표
+  for (let n = 0; n <= 9; n++) {
+    const d = document.createElement('div'); d.className = 'pose';
+    const cv = document.createElement('canvas'); cv.width = 80; cv.height = 100;
+    drawPose(cv.getContext('2d'), 40, 42, 1.15, n);
+    d.append(cv); const s = document.createElement('span'); s.className = 'num'; s.textContent = n; d.append(s);
+    $('poseList').append(d);
+  }
+
+  // 단계 표
+  let stage = 1, variant = 0;
+  const maxSpeed = Maps.generate(Maps.MAX_STAGE, 0).houses.A.owner.speed;
+  for (let s = 1; s <= Maps.MAX_STAGE; s++) {
+    const st = MapView.stats(s), tr = document.createElement('tr');
+    tr.dataset.s = s;
+    tr.innerHTML = `<td>${s}</td><td>${st.rooms}개</td><td>${st.digits}자리</td><td>약 ${st.locks}개</td>` +
+      `<td><span class="bar" style="width:${Math.round(st.speed / maxSpeed * 80)}px"></span></td><td class="tf">${st.tf.join(', ')}</td>`;
+    tr.onclick = () => { stage = s; variant = 0; show(); document.querySelector('.viewer').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+    $('stageRows').append(tr);
+  }
+  for (let v = 0; v < 5; v++) {
+    const b = document.createElement('button'); b.textContent = `맵 ${v + 1}`;
+    b.onclick = () => { variant = v; show(); }; $('vMaps').append(b);
+  }
+  function show() {
+    document.querySelectorAll('#stageRows tr').forEach(tr => tr.classList.toggle('on', +tr.dataset.s === stage));
+    [...$('vMaps').children].forEach((b, i) => b.classList.toggle('on', i === variant));
+    $('vTitle').textContent = `${stage}단계 맵`;
+    MapView.draw($('mapcv'), stage, variant, $('vObjs').checked, 560);
+  }
+  $('vObjs').onchange = show;
+  window.addEventListener('resize', show);
+  show();
+  if (document.fonts) document.fonts.ready.then(show);
+})();
+</script>
 </body>
 </html>
