@@ -90,4 +90,9 @@ body.danger::after{content:'';position:fixed;inset:0;pointer-events:none;z-index
 .mypose canvas{display:block;width:72px;height:88px;margin:0 auto}
 .mypose .big{font-size:26px;color:#fff}
 /* 화면 가장자리를 항상 조금 어둡게 */
-#hud::before{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(0,0,0,.55) 100%)}
+#hud::before{content:'';position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 70%,rgba(0,0,0,.18) 100%)}
+
+/* 집주인 남은 시간 (화면 위 가운데) */
+.wake{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:7;background:rgba(20,16,30,.82);border:2px solid #4a3f66;border-radius:12px;padding:6px 20px;font-size:22px;color:#fff;white-space:nowrap}
+.wake.soon{border-color:#ffd21f;color:#ffd21f}
+.wake.awake{border-color:#e0584a;color:#ffb4a4;font-size:18px}

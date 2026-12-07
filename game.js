@@ -15,7 +15,7 @@ const Game = {
     // 1인칭 + 손전등
     G.fpMode = true; G.lookPitch = -0.05;
     s.add(G.camera);
-    const fl = new THREE.SpotLight('#fff1d6', 1.7, 17, 0.5, 0.55, 1.4); fl.position.set(0.25, -0.25, 0);
+    const fl = new THREE.SpotLight('#fff1d6', 0.8, 17, 0.5, 0.55, 1.4); fl.position.set(0.25, -0.25, 0);
     const ft = new THREE.Object3D(); ft.position.set(0, -0.15, -1); G.camera.add(fl, ft); fl.target = ft; this.flash = fl;
     // 캐릭터
     const cnt = { A: 0, B: 0 };
@@ -51,7 +51,7 @@ const Game = {
     Net.onHostLost = () => { if (!this.over) { this.over = true; toast('방장과 연결이 끊어졌어요.', 3000); setTimeout(() => App.toMenu(), 2000); } };
     G.onKey = e => this.onKey(e);
     G.update = dt => this.update(dt);
-    toast('화면을 클릭하면 마우스로 둘러볼 수 있어요 · 관찰실(유리방)에서 몸짓으로 숫자를 주고받으세요 · 집주인은 10초 뒤 깨어나요', 6000);
+    toast('화면을 클릭하면 마우스로 둘러볼 수 있어요 · 관찰실(유리방)에서 몸짓으로 숫자를 주고받으세요 · 집주인은 5분 뒤 깨어나요', 6000);
   },
 
   // ---------- HUD ----------
@@ -61,6 +61,7 @@ const Game = {
     this.hInv = h('div', { class: 'inv panel dark' });
     this.hPrompt = h('div', { class: 'prompt hidden' });
     this.hVent = h('div', { class: 'ventbar hidden' });
+    this.hWake = h('div', { class: 'wake' }); this.wakeTxt = '';
     const chart = h('canvas', { width: 800, height: 170, class: 'chart' });
     const g = chart.getContext('2d');
     for (let n = 0; n < 10; n++) {
@@ -68,7 +69,7 @@ const Game = {
       g.font = '30px Jua, sans-serif'; g.fillStyle = '#fff'; g.textAlign = 'center'; g.fillText(String(n), cx, 162);
     }
     this.hChart = h('div', { class: 'chartbox panel dark' }, h('div', { class: 'cap' }, '숫자 자세표 · 숫자키 0~9로 자세 (노란 장갑 = 보는 쪽에서 오른쪽)'), chart);
-    hud.append(this.hInfo, this.hInv, this.hPrompt, this.hVent, this.hChart,
+    hud.append(this.hWake, this.hInfo, this.hInv, this.hPrompt, this.hVent, this.hChart,
       this.hMyPose = h('div', { class: 'mypose hidden' }),
       h('div', { class: 'cross' }),
       h('div', { class: 'keys' }, h('b', null, 'WASD'), ' 이동  ', h('b', null, '마우스'), ' 둘러보기(화면 클릭)  ', h('b', null, '←→'), ' 돌기  ', h('b', null, 'E'), ' 조사/열기  ', h('b', null, '0~9'), ' 숫자 자세  ', h('b', null, 'Tab'), ' 관전 대상 바꾸기'));
@@ -284,6 +285,7 @@ const Game = {
   // ---------- 매 프레임 ----------
   update(dt) {
     this.now += dt; this.poseCd = (this.poseCd || 0) - dt;
+    this.showWake();
     const me = this.st[this.me], myAv = this.av[this.me];
     // 내 캐릭터
     if (me.s === 'alive') {
@@ -341,7 +343,16 @@ const Game = {
       if (danger && this.beatT <= 0) { Sound.heartbeat(); this.beatT = 0.45 + dd * 0.08; }
     } else { this.hPrompt.classList.add('hidden'); this.hVent.classList.add('hidden'); document.body.classList.remove('danger'); }
   },
-  ownersAwake() { return this.now > 10 && !Owner.calm; },
+  // 화면 위: 집주인이 나오기까지 남은 시간
+  showWake() {
+    const left = Math.ceil(Owner.WAKE - this.now);
+    let txt, cls = 'wake';
+    if (Owner.calm) txt = '집주인이 잠들어 있어요 (시험 모드)';
+    else if (left > 0) { txt = `집주인이 나오기까지 ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; if (left <= 30) cls += ' soon'; }
+    else { txt = '집주인이 돌아다니고 있어요!'; cls += ' awake'; }
+    if (txt !== this.wakeTxt) { this.wakeTxt = txt; this.hWake.textContent = txt; this.hWake.className = cls; }
+  },
+  ownersAwake() { return this.now > Owner.WAKE && !Owner.calm; },
   stop() { if (Sound.droneGain) Sound.droneGain.gain.value = 0; G.fpMode = false; G.uiOpen = false; G.releaseMouse(); G.onCanvasClick = null; G.update = null; G.onKey = null; document.body.classList.remove('danger'); $('#hud').classList.add('hidden'); $('#hud').innerHTML = ''; },
 };
 

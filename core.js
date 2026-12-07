@@ -92,9 +92,10 @@ const G = {
   newScene(bg = '#14101c', dark = false) {
     const s = new THREE.Scene(); s.background = new THREE.Color(bg);
     if (dark) {
-      // 어두운 집: 안개 + 아주 약한 바탕빛. 나머지는 방 전등과 손전등
-      s.fog = new THREE.FogExp2(bg, 0.07);
-      s.add(new THREE.HemisphereLight(0x8a80a0, 0x201820, 0.16));
+      // 집 안: 밝게 (멀리만 살짝 흐리게)
+      s.fog = new THREE.FogExp2(bg, 0.012);
+      s.add(new THREE.HemisphereLight(0xfff8ec, 0x6a6070, 1.05));
+      s.add(new THREE.AmbientLight(0xffffff, 0.25));
       this.renderer.shadowMap.enabled = false;
       this.scene = s; return s;
     }

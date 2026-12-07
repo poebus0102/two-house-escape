@@ -7,7 +7,7 @@ class Owner {
     const st = house.rooms[house.owner.start];
     this.x = st.x; this.z = st.z; this.ry = 0;
     this.speed = house.owner.speed * mult; this.chaseSpeed = house.owner.chase * mult; this.vision = house.owner.vision;
-    this.mode = 'sleep'; this.timer = 10; this.path = []; this.target = -1; this.last = null; this.repath = 0;
+    this.mode = 'sleep'; this.timer = Owner.WAKE; this.path = []; this.target = -1; this.last = null; this.repath = 0;
     this.adj = {};
     house.rooms.forEach(r => this.adj[r.id] = []);
     // 복도: 방 입구 → 복도 가운데(문) → 다음 방 입구
@@ -99,4 +99,5 @@ class Owner {
   }
 }
 
+Owner.WAKE = 300; // 집주인이 깨어나는 시간(초) = 5분
 Owner.calm = typeof location !== 'undefined' && /[?&]calm=1/.test(location.search); // 시험용: 집주인이 안 깨어남

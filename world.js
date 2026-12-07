@@ -4,8 +4,9 @@ const World = {
   R: 0.35,      // 캐릭터 반지름
   WALL_H: 3,    // 벽 높이 (= 천장 높이)
   CW: 1,        // 복도 폭의 절반
+  FLICKER: false, // 전등 깜빡임 (밝은 집이라 끔)
   build(map) {
-    const s = G.newScene('#030205', true);
+    const s = G.newScene('#2a2438', true);
     this.map = map;
     this.groups = { A: new THREE.Group(), B: new THREE.Group(), O: new THREE.Group() };
     s.add(this.groups.A, this.groups.B, this.groups.O);
@@ -198,7 +199,7 @@ const World = {
   // 전등 깜빡임
   tick(dt) {
     for (const l of this.lights) {
-      if (!l.flicker) continue;
+      if (!l.flicker || !this.FLICKER) continue;
       l.t -= dt;
       if (l.t <= 0) { l.on = !l.on; l.t = l.on ? 0.4 + Math.random() * 3 : 0.04 + Math.random() * 0.25; }
       const k = l.on === false ? 0.08 : 1;
